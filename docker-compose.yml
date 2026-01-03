@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  blitz-panel:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - TARGETARCH=${TARGETARCH:-amd64}
+    container_name: blitz-panel
+    restart: unless-stopped
+    ports:
+      - "${PORT:-28260}:28260"
+    environment:
+      - PORT=${PORT:-28260}
+      - DOMAIN=${DOMAIN:-localhost}
+      - DEBUG=${DEBUG:-false}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      - API_TOKEN=${API_TOKEN}
+      - EXPIRATION_MINUTES=${EXPIRATION_MINUTES:-60}
+      - ROOT_PATH=${ROOT_PATH:-panel}
+      - DECOY_PATH=${DECOY_PATH:-}
+      - MONGO_URI=mongodb://mongodb:27017/
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    volumes:
+      - blitz-data:/etc/hysteria/data
+      - blitz-config:/etc/hysteria/config
+    networks:
+      - blitz-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:28260/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  mongodb:
+    image: mongo:7.0
+    container_name: blitz-mongodb
+    restart: unless-stopped
+    environment:
+      - MONGO_INITDB_DATABASE=blitz_panel
+    volumes:
+      - mongodb-data:/data/db
+    networks:
+      - blitz-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  blitz-data:
+  blitz-config:
+  mongodb-data:
+
+networks:
+  blitz-network:
+    driver: bridge
